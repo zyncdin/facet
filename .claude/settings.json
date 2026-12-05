@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Grep|Glob|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "facet hook-augment",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|mcp__facet__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "facet hook-augment",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,81 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/facet-core",
+    "crates/facet-policy",
+    "crates/facet-cst",
+    "crates/facet-graph",
+    "crates/facet-lens",
+    "crates/facet-mvcc",
+    "crates/facet-verify",
+    "crates/facet-mcp",
+    "crates/facet-ui",
+    "crates/facet-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+axum = "0.8"
+blake3 = "1.8"
+clap = { version = "4.5", features = ["derive"] }
+facet-core = { path = "crates/facet-core" }
+facet-cst = { path = "crates/facet-cst" }
+facet-graph = { path = "crates/facet-graph" }
+facet-lens = { path = "crates/facet-lens" }
+facet-mcp = { path = "crates/facet-mcp" }
+facet-mvcc = { path = "crates/facet-mvcc" }
+facet-policy = { path = "crates/facet-policy" }
+facet-ui = { path = "crates/facet-ui" }
+facet-verify = { path = "crates/facet-verify" }
+globset = "0.4"
+hmac = "0.12"
+ignore = "0.4"
+imbl = { version = "7", features = ["serde"] }
+jsonc-parser = { version = "0.26", features = ["cst", "serde"] }
+notify = "8"
+oxc_allocator = "0.61"
+oxc_ast = "0.61"
+oxc_parser = "0.61"
+oxc_span = "0.61"
+postcard = { version = "1.1", features = ["use-std"] }
+proc-macro2 = { version = "1.0", features = ["span-locations"] }
+proptest = "1.6"
+memchr = "2"
+rayon = "1.10"
+redb = "2.4"
+serde = { version = "1.0", features = ["derive", "rc"] }
+serde_json = "1.0"
+sha2 = "0.10"
+similar = "2.7"
+sqlparser = "0.53"
+syn = { version = "2.0", features = ["full", "visit"] }
+thiserror = "2.0"
+tokio = { version = "1.44", features = ["full"] }
+tokio-stream = "0.1"
+toml = "0.8"
+toml_edit = "0.22"
+tree-sitter = "0.25"
+tree-sitter-bash = "0.25"
+tree-sitter-c = "0.24"
+tree-sitter-c-sharp = "0.24"
+tree-sitter-cpp = "0.23"
+tree-sitter-css = "0.25"
+tree-sitter-go = "0.25"
+tree-sitter-graphql = "0.3"
+tree-sitter-hcl = "1.1"
+tree-sitter-html = "0.23"
+tree-sitter-java = "0.23"
+tree-sitter-kotlin-ng = "1.1"
+tree-sitter-php = "0.25"
+tree-sitter-prisma-io = "1.6"
+tree-sitter-proto = "0.6"
+tree-sitter-python = "0.25"
+tree-sitter-ruby = "0.23"
+tree-sitter-swift = "0.7"
+tree-sitter-yaml = "0.7"
+zstd = "0.13"
+ulid = "1.2"

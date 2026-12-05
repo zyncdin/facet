@@ -1,0 +1,5 @@
+# Shell scripts run on machines that do not accept the line endings of this one.
+*.sh text eol=lf
+*.woff2 binary
+*.webp binary
+*.png binary

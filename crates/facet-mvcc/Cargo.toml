@@ -1,0 +1,23 @@
+[package]
+name = "facet-mvcc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AST-level MVCC CST forest, Cahill Serializable Snapshot Isolation (SSI), partial rebase, selective undo, and ACID redb persistence for Facet"
+
+[dependencies]
+facet-core.workspace = true
+facet-cst.workspace = true
+facet-graph.workspace = true
+facet-lens.workspace = true
+facet-policy.workspace = true
+notify.workspace = true
+redb.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+similar.workspace = true
+ulid.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

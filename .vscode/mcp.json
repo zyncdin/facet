@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "facet": {
+      "type": "stdio",
+      "command": "facet",
+      "args": ["mcp", "serve", "--stdio"]
+    }
+  }
+}

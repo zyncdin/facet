@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Facet — Live Vertical Slice Graph &amp; Cahill SSI HUD</title>
+  <style>
+    :root { --bg:#07080c; --card:#0f1118; --card2:#141824; --border:#232838; --text:#f4f4f7; --muted:#94a3b8; --emerald:#10b981; --amber:#f59e0b; --rose:#f43f5e; --sky:#38bdf8; --indigo:#818cf8; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(circle at 15% 0%, rgba(16,185,129,0.09), transparent 42%), radial-gradient(circle at 85% 0%, rgba(56,189,248,0.08), transparent 40%), var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:15px 24px; border-bottom:1px solid var(--border); background:rgba(10,12,18,0.92); backdrop-filter:blur(8px); position:sticky; top:0; z-index:10; }
+    .brand { font-weight:800; font-size:17px; letter-spacing:0.05em; display:flex; align-items:center; gap:10px; }
+    .dot { width:10px; height:10px; border-radius:50%; background:var(--emerald); box-shadow:0 0 14px var(--emerald); animation:pulse 2.2s infinite; }
+    @keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.55; transform:scale(0.88); } }
+    main { display:grid; grid-template-columns: 1.35fr 1fr; gap:16px; padding:18px 24px; max-width:1600px; margin:0 auto; }
+    .metrics { grid-column: 1 / -1; display:grid; grid-template-columns: repeat(5, 1fr); gap:12px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; }
+    .k { font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); }
+    .v { font-size:25px; font-weight:800; margin-top:4px; }
+    .emerald { color:var(--emerald); } .rose { color:var(--rose); } .sky { color:var(--sky); } .amber { color:var(--amber); } .indigo { color:var(--indigo); }
+    h2 { margin:0 0 12px 0; font-size:12.5px; text-transform:uppercase; letter-spacing:0.09em; color:var(--muted); display:flex; justify-content:space-between; align-items:center; }
+    .row { display:flex; gap:8px; margin-bottom:10px; }
+    input { flex:1; background:#090b11; border:1px solid var(--border); color:var(--text); padding:9px 12px; border-radius:9px; font-size:13px; }
+    input:focus { outline:none; border-color:var(--sky); }
+    button { background:var(--emerald); color:#042f1c; font-weight:700; border:none; border-radius:9px; padding:9px 16px; cursor:pointer; font-size:13px; }
+    button.ghost { background:#151926; color:var(--text); border:1px solid var(--border); font-weight:600; font-size:11.5px; padding:4px 10px; border-radius:7px; }
+    button.ghost:hover { border-color:var(--sky); }
+    svg#sliceSvg { width:100%; min-height:260px; background:#080a10; border:1px solid #1b2030; border-radius:10px; margin-bottom:10px; display:block; }
+    .node-g { cursor:pointer; }
+    .node-g:hover rect { stroke-width:2.2; }
+    pre { background:#080a10; border:1px solid #1b2030; border-radius:10px; padding:13px; overflow:auto; max-height:360px; font-size:12px; line-height:1.5; margin:0; color:#e2e8f0; }
+    .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; margin:2px; }
+    .p-write { background:rgba(16,185,129,0.16); color:#6ee7b7; border:1px solid rgba(16,185,129,0.3); }
+    .p-siread { background:rgba(56,189,248,0.14); color:#7dd3fc; border:1px solid rgba(56,189,248,0.28); }
+    .p-human { background:rgba(245,158,11,0.16); color:#fcd34d; border:1px solid rgba(245,158,11,0.35); }
+    .p-conflict { background:rgba(244,63,94,0.18); color:#fda4af; border:1px solid rgba(244,63,94,0.38); }
+    .item { border-bottom:1px solid #1b2030; padding:9px 0; font-size:12.5px; }
+    .item:last-child { border-bottom:none; }
+    code { color:#a7f3d0; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .meter { height:6px; background:#191e2c; border-radius:999px; overflow:hidden; margin:6px 0 10px 0; }
+    .meter-fill { height:100%; background:linear-gradient(90deg, var(--emerald), var(--sky)); width:0%; transition:width 0.35s ease; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot"></span> FACET LIVE HUD <span id="repoName" style="color:var(--muted);font-weight:500;"></span> <a href="/" style="color:var(--muted);font-weight:500;margin-left:14px;">City view</a></div>
+    <div style="font-size:12.5px;color:var(--muted);display:flex;gap:14px;align-items:center;">
+      <span>LSN <strong id="lsn" class="emerald">1</strong></span>
+      <span class="pill p-write">Cahill SSI Active</span>
+      <span id="sseStatus" class="pill p-siread">SSE Live</span>
+    </div>
+  </header>
+  <main>
+    <section class="metrics">
+      <div class="card"><div class="k">Addressable CST Symbols</div><div id="mSymbols" class="v sky">-</div></div>
+      <div class="card"><div class="k">Avg Slice Compression</div><div id="mRatio" class="v emerald">-</div></div>
+      <div class="card"><div class="k">Folded SQL / Forced RLS</div><div id="mSql" class="v amber">-</div></div>
+      <div class="card"><div class="k">Active Agent Txs</div><div id="mTxs" class="v indigo">-</div></div>
+      <div class="card"><div class="k">SSI rw-Antidependencies</div><div id="mEdges" class="v rose">-</div></div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>Physical &harr; Virtual Slice Layered Graph</span>
+        <span id="sliceRatioBadge" class="pill p-write" style="display:none;"></span>
+      </h2>
+      <div class="row">
+        <input id="sliceTarget" placeholder="Task phrase (&quot;validate currency on tax IDs&quot;), route, model:, graphql:, rpc:, event:, job:, or multi-seed..." onkeydown="if(event.key==='Enter')loadSlice()" />
+        <button onclick="loadSlice()">Fold Slice</button>
+      </div>
+      <div id="quickTargets" style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+      <div id="sliceMeta" style="font-size:12px;color:var(--muted);"></div>
+      <div class="meter"><div id="sliceBar" class="meter-fill"></div></div>
+      <svg id="sliceSvg"></svg>
+      <div id="nodeHint" style="font-size:12px;color:var(--muted);margin-bottom:8px;">Click any route button above to visualize its cross-layer vertical slice graph.</div>
+      <pre id="sliceOut">Waiting for target selection...</pre>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <section class="card">
+        <h2><span>Live Swarm Cahill SSI Lock &amp; Conflict Radar</span></h2>
+        <div id="txList" style="font-size:13px;color:var(--muted);">Loading...</div>
+      </section>
+
+      <section class="card">
+        <h2><span>Real-Time OS Watcher, Audit &amp; Selective Undo Stream</span></h2>
+        <div id="eventList" style="max-height:360px;overflow:auto;"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    let autoLoaded = false;
+    let currentGraph = null;
+
+    async function refreshState() {
+      const res = await fetch('/api/state');
+      const data = await res.json();
+      document.getElementById('repoName').textContent = '· ' + (data.repo_name || '');
+      document.getElementById('lsn').textContent = data.lsn;
+      document.getElementById('mSymbols').textContent = (data.bench.total_symbols || 0).toLocaleString();
+      document.getElementById('mRatio').textContent = (data.bench.avg_compression_ratio || 1) + 'x';
+      document.getElementById('mSql').textContent = data.bench.sql_tables + ' / ' + data.bench.rls_policies;
+      document.getElementById('mTxs').textContent = data.active_txs.length;
+      document.getElementById('mEdges').textContent = data.ssi_edges.length;
+
+      const qt = document.getElementById('quickTargets');
+      const candidates = (data.routes || []).slice(0, 4)
+        .concat((data.events_catalog || []).slice(0, 2).map(e => 'event:' + e))
+        .concat((data.jobs_catalog || []).slice(0, 2).map(j => 'job:' + j))
+        .concat((data.tables || []).slice(0, 2).map(t => 'sql:' + t));
+      qt.innerHTML = '';
+      candidates.forEach(t => {
+        const b = document.createElement('button');
+        b.className = 'ghost';
+        b.textContent = t;
+        b.onclick = () => { document.getElementById('sliceTarget').value = t; loadSlice(); };
+        qt.appendChild(b);
+      });
+      if (!autoLoaded && candidates.length > 0) {
+        autoLoaded = true;
+        document.getElementById('sliceTarget').value = candidates[0];
+        loadSlice();
+      }
+
+      const txBox = document.getElementById('txList');
+      if (!data.active_txs.length && !data.ssi_edges.length) {
+        txBox.innerHTML = '<div style="color:var(--muted)">Idle — save a file in your editor to watch live OS watcher invalidation, or run <code>facet demo swarm --ui</code>.</div>';
+      } else {
+        txBox.innerHTML = data.active_txs.map(tx => `
+          <div class="item">
+            <strong>${esc(tx.agent_id)}</strong> <code>${esc(tx.tx_id)}</code> (lsn=${tx.snapshot_lsn}) · <code>${esc(tx.target)}</code><br/>
+            ${tx.writable_anchors.map(a => `<span class="pill p-write">W: ${esc(a)}</span>`).join('')}
+            ${tx.siread_predicates.map(p => `<span class="pill p-siread">SIREAD: ${esc(p)}</span>`).join('')}
+            ${tx.stale_boundaries.map(s => `<span class="pill p-conflict">STALE: ${esc(s)}</span>`).join('')}
+          </div>
+        `).join('') + data.ssi_edges.map(e => `
+          <div class="item"><span class="pill p-conflict">rw-edge</span> <code>${esc(e.reader_tx)}</code> &mdash;rw&rarr; <code>${esc(e.writer_tx)}</code> <span style="color:var(--muted)">(${esc(e.reason)})</span></div>
+        `).join('');
+      }
+
+      const evBox = document.getElementById('eventList');
+      evBox.innerHTML = (data.events || []).map(ev => {
+        const badge = (ev.kind === 'SSI_CONFLICT' || ev.kind === 'POLICY_BLOCKED' || ev.kind === 'BOUNDARY_INVALIDATED')
+          ? 'p-conflict'
+          : (ev.kind === 'EXTERNAL_HUMAN_EDIT' ? 'p-human' : (ev.kind === 'TX_COMMITTED' ? 'p-write' : 'p-siread'));
+        const undoBtn = ev.kind === 'TX_COMMITTED' ? ` <button class="ghost" onclick="undoTx('${esc(ev.tx_id)}')">Undo</button>` : '';
+        return `<div class="item"><span class="pill ${badge}">${esc(ev.kind)}</span> <code>${esc(ev.tx_id)}</code> (lsn=${ev.lsn}) — ${esc(ev.summary)}${undoBtn}</div>`;
+      }).join('');
+    }
+
+    async function loadSlice() {
+      const target = document.getElementById('sliceTarget').value.trim();
+      if (!target) return;
+      const res = await fetch('/api/slice?target=' + encodeURIComponent(target));
+      const data = await res.json();
+      const p = data.plan;
+      const ratio = p.tokens_used > 0 ? (p.physical_tokens_total / p.tokens_used).toFixed(1) : '1.0';
+      const cut = p.physical_tokens_total > 0 ? Math.max(0, (1 - p.tokens_used / p.physical_tokens_total) * 100).toFixed(1) : '0.0';
+      document.getElementById('sliceMeta').textContent =
+        `${p.physical_files_touched} physical files (${p.physical_tokens_total.toLocaleString()} raw tok) → ${p.entries.length} anchors (${p.tokens_used.toLocaleString()} tok · ${cut}% noise cut)`;
+      const rb = document.getElementById('sliceRatioBadge');
+      rb.style.display = 'inline-block';
+      rb.textContent = `${ratio}x denser`;
+      const pct = p.physical_tokens_total > 0 ? Math.min(100, Math.max(3, (p.tokens_used / p.physical_tokens_total) * 100)) : 100;
+      document.getElementById('sliceBar').style.width = pct.toFixed(1) + '%';
+      document.getElementById('sliceOut').textContent = data.rendered || '(no matching target found)';
+      currentGraph = data.graph || { nodes: [], edges: [] };
+      renderSvg(currentGraph);
+    }
+
+    function renderSvg(g) {
+      const svg = document.getElementById('sliceSvg');
+      const layers = [[], [], [], [], []];
+      (g.nodes || []).forEach(n => layers[Math.min(4, n.layer || 0)].push(n));
+      const cols = layers.map((arr, i) => ({ idx: i, nodes: arr })).filter(c => c.nodes.length > 0);
+      if (!cols.length) { svg.innerHTML = ''; return; }
+      const colW = 210, gapX = 28, padX = 18, padY = 36, rowH = 48;
+      const maxRows = Math.max(1, ...cols.map(c => c.nodes.length));
+      const W = Math.max(760, padX * 2 + cols.length * colW + (cols.length - 1) * gapX);
+      const H = Math.max(240, padY + maxRows * rowH + 18);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      const colors = ['#38bdf8', '#818cf8', '#f59e0b', '#f43f5e', '#10b981'];
+      const titles = ['TARGET', 'SERVICES / TYPES', 'SQL TABLES', 'RLS POLICIES', 'I18N / TESTS'];
+      const pos = {};
+      let html = '';
+      cols.forEach((col, ci) => {
+        const x = padX + ci * (colW + gapX);
+        html += `<text x="${x}" y="20" fill="${colors[col.idx]}" font-size="10" font-weight="700" letter-spacing="0.8">${titles[col.idx]}</text>`;
+        col.nodes.forEach((n, ri) => {
+          const y = padY + ri * rowH;
+          pos[n.id] = { x, y, cy: y + 19, right: x + colW, left: x };
+        });
+      });
+      (g.edges || []).forEach(e => {
+        const a = pos[e.from], b = pos[e.to];
+        if (!a || !b) return;
+        const mx = (a.right + b.left) / 2;
+        const stroke = e.kind === 'GovernsTable' ? '#f43f5e' : (e.kind === 'QueriesTable' ? '#f59e0b' : (e.kind === 'UsesI18nKey' ? '#10b981' : '#475569'));
+        html += `<path d="M ${a.right} ${a.cy} C ${mx} ${a.cy}, ${mx} ${b.cy}, ${b.left} ${b.cy}" fill="none" stroke="${stroke}" stroke-opacity="0.7" stroke-width="1.5"/>`;
+      });
+      cols.forEach(col => {
+        col.nodes.forEach(n => {
+          const p = pos[n.id];
+          const lbl = n.label.length > 22 ? n.label.slice(0, 20) + '..' : n.label;
+          const icon = n.access_mode === 'readonly:policy' ? '🔒 ' : '';
+          html += `<g class="node-g" onclick="inspectNode('${esc(n.id)}')">
+            <rect x="${p.x}" y="${p.y}" width="${colW}" height="38" rx="7" fill="#131722" stroke="${colors[col.idx]}" stroke-width="1.2"/>
+            <text x="${p.x + 8}" y="${p.y + 16}" fill="#f8fafc" font-size="11.5" font-weight="700">${icon}${esc(lbl)}</text>
+            <text x="${p.x + 8}" y="${p.y + 30}" fill="#94a3b8" font-size="9.5">${esc(n.id)} · ${esc(n.access_mode)} · ${n.token_cost}t</text>
+          </g>`;
+        });
+      });
+      svg.innerHTML = html;
+    }
+
+    function inspectNode(id) {
+      if (!currentGraph) return;
+      const n = (currentGraph.nodes || []).find(x => x.id === id);
+      if (!n) return;
+      document.getElementById('nodeHint').innerHTML =
+        `Selected <strong>${esc(n.id)}</strong> · <code>${esc(n.anchor)}</code> · <span class="emerald">${esc(n.access_mode)}</span> (${n.token_cost} tok)`;
+    }
+
+    async function undoTx(txId) {
+      const res = await fetch('/api/undo/' + encodeURIComponent(txId), {
+        method: 'POST',
+        headers: { 'X-Facet-HUD': '1' }
+      });
+      if (!res.ok) {
+        alert('Undo refused: ' + (await res.text()));
+        return;
+      }
+      const data = await res.json();
+      if (!data.ok) alert('Undo refused: ' + data.error);
+      await refreshState();
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    refreshState();
+    const es = new EventSource('/api/events');
+    es.onmessage = () => refreshState();
+    es.onerror = () => { document.getElementById('sseStatus').textContent = 'SSE Reconnecting'; };
+    es.onopen = () => { document.getElementById('sseStatus').textContent = 'SSE Live'; };
+    setInterval(refreshState, 3000);
+  </script>
+</body>
+</html>

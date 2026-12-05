@@ -1,0 +1,22 @@
+[package]
+name = "facet-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Model Context Protocol (2026-07-28 spec) stdio and Streamable HTTP server for Facet"
+
+[dependencies]
+axum.workspace = true
+facet-core.workspace = true
+facet-graph.workspace = true
+facet-mvcc.workspace = true
+facet-verify.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+ulid.workspace = true
+
+[dev-dependencies]
+facet-policy.workspace = true
+tempfile = "3"

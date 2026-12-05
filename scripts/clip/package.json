@@ -1,0 +1,8 @@
+{
+  "name": "facet-clip",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "sharp": "0.35.6"
+  }
+}

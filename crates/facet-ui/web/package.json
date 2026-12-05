@@ -1,0 +1,12 @@
+{
+  "name": "facet-city",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/city.js --minify --target=browser --outfile ../src/assets/city.min.js",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "three": "0.170.0"
+  }
+}

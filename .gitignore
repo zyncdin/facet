@@ -1,0 +1,10 @@
+/target/
+/.facet/
+/.cargo/config.toml
+**/*.rs.bk
+*.pdb
+.DS_Store
+Thumbs.db
+
+# Front-end dependencies of the HUD (the built bundle is committed)
+node_modules/

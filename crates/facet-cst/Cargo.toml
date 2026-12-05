@@ -1,0 +1,43 @@
+[package]
+name = "facet-cst"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Lossless CST parsers, trivia-preserving span splicers, JSONC/TOML CST mutators, and PostgreSQL migration folder for Facet"
+
+[dependencies]
+facet-core.workspace = true
+facet-policy.workspace = true
+jsonc-parser.workspace = true
+oxc_allocator.workspace = true
+oxc_ast.workspace = true
+oxc_parser.workspace = true
+oxc_span.workspace = true
+proc-macro2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlparser.workspace = true
+syn.workspace = true
+toml_edit.workspace = true
+tree-sitter.workspace = true
+tree-sitter-bash.workspace = true
+tree-sitter-c.workspace = true
+tree-sitter-c-sharp.workspace = true
+tree-sitter-cpp.workspace = true
+tree-sitter-css.workspace = true
+tree-sitter-go.workspace = true
+tree-sitter-graphql.workspace = true
+tree-sitter-hcl.workspace = true
+tree-sitter-html.workspace = true
+tree-sitter-java.workspace = true
+tree-sitter-kotlin-ng.workspace = true
+tree-sitter-php.workspace = true
+tree-sitter-prisma-io.workspace = true
+tree-sitter-proto.workspace = true
+tree-sitter-python.workspace = true
+tree-sitter-ruby.workspace = true
+tree-sitter-swift.workspace = true
+tree-sitter-yaml.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

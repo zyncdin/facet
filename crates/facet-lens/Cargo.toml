@@ -1,0 +1,16 @@
+[package]
+name = "facet-lens"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Bidirectional get/putback lens compiler, import reconciler, folded SQL migration synthesizer, and selective diff/undo engine for Facet"
+
+[dependencies]
+facet-core.workspace = true
+facet-cst.workspace = true
+facet-graph.workspace = true
+facet-policy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+similar.workspace = true
+ulid.workspace = true

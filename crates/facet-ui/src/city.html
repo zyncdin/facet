@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Facet</title>
+<style>
+  /* Barlow: drawn from highway signs, which suits a map of a city. Served by the HUD itself. */
+  @font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("/assets/fonts/barlow-400.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("/assets/fonts/barlow-500.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("/assets/fonts/barlow-600.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; font-display: swap; src: url("/assets/fonts/barlow-semi-condensed-500.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; font-display: swap; src: url("/assets/fonts/barlow-semi-condensed-600.woff2") format("woff2"); }
+
+  :root {
+    --night: #060912;
+    --ink: #0a0f1c;
+    --chalk: #edf0f7;
+    --slate: #93a0b9;
+    --dim: #5f6b84;
+    --line: rgba(237, 240, 247, 0.14);
+    --trouble: #ff4d4d;
+    --ui: "Barlow", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+    --sign: "Barlow Semi Condensed", "Barlow", "Segoe UI", system-ui, sans-serif;
+    --code: "Cascadia Code", "SF Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--night);
+    color: var(--chalk);
+    font: 400 14px/1.45 var(--ui);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage, #stage canvas, .labels { position: absolute; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  .labels { pointer-events: none; }
+
+  /* Text sits straight on the scene. The corners are darkened so it stays readable, and the
+     edges of the frame fall off so the eye stays on the city. */
+  .shade {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(48rem 28rem at 0 0, rgba(6, 9, 18, 0.9), transparent 70%),
+      radial-gradient(40rem 30rem at 100% 0, rgba(6, 9, 18, 0.9), transparent 70%),
+      radial-gradient(46rem 15rem at 0 100%, rgba(6, 9, 18, 0.86), transparent 70%),
+      radial-gradient(34rem 12rem at 100% 100%, rgba(6, 9, 18, 0.8), transparent 70%),
+      radial-gradient(ellipse at 50% 46%, transparent 52%, rgba(3, 5, 10, 0.5) 100%);
+  }
+  .overlay { position: absolute; inset: 0; pointer-events: none; }
+  .overlay > * { pointer-events: auto; }
+  .path { font-family: var(--code); font-size: 12px; overflow-wrap: anywhere; }
+  .quiet { color: var(--slate); }
+  h2 { margin: 0 0 10px; font: 500 13px/1.3 var(--sign); letter-spacing: 0.03em; color: var(--slate); }
+  ul, ol { margin: 0; padding: 0; list-style: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  a { color: var(--chalk); text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid #8fb8ff; outline-offset: 3px; border-radius: 2px; }
+
+  .where { position: absolute; left: 28px; top: 22px; display: flex; align-items: center; gap: 12px; }
+  .mark { display: flex; align-items: center; gap: 9px; font: 600 22px/1 var(--sign); letter-spacing: 0.01em; }
+  .mark svg { display: block; }
+  #repo { font: 500 17px/1 var(--sign); padding-left: 12px; border-left: 1px solid var(--line); }
+  .where .quiet { font-size: 13px; }
+
+  .left { position: absolute; left: 28px; top: 84px; width: min(25rem, 42vw); }
+  #agents li {
+    display: grid; grid-template-columns: 3px minmax(0, auto) minmax(0, 1fr); column-gap: 11px;
+    align-items: baseline; padding: 6px 0;
+  }
+  #agents li::before {
+    content: ""; grid-row: span 2; align-self: stretch; border-radius: 2px;
+    background: var(--hue); box-shadow: 0 0 14px var(--hue);
+  }
+  .agent { font: 600 16px/1.25 var(--sign); letter-spacing: 0.01em; }
+  .agent:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .doing { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .saved { grid-column: 2 / 4; color: var(--slate); font-size: 12.5px; }
+  #idle { max-width: 21rem; }
+
+  .right { position: absolute; right: 28px; top: 22px; width: min(21rem, 40vw); display: grid; gap: 26px; }
+  .find { position: relative; }
+  #search {
+    width: 100%; padding: 9px 13px; font: inherit; color: var(--chalk);
+    background: rgba(10, 15, 28, 0.66); border: 1px solid var(--line); border-radius: 3px;
+  }
+  #search:focus { border-color: rgba(237, 240, 247, 0.4); outline: none; }
+  #search::placeholder { color: var(--slate); }
+  #results { margin-top: 6px; }
+  #results button { display: block; width: 100%; padding: 5px 13px; border-radius: 3px; }
+  #results button:hover, #results button:focus-visible { background: rgba(237, 240, 247, 0.08); }
+  #no-results { padding: 6px 13px; }
+
+  .tally {
+    padding: 12px 14px;
+    background: rgba(6, 9, 18, 0.68);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(237, 240, 247, 0.08);
+    border-radius: 4px;
+  }
+  .figure { font: 600 52px/1 var(--sign); letter-spacing: -0.01em; }
+  .tally p { margin: 6px 0 0; }
+  /* What was sent against what the whole files hold, to scale. */
+  .split { height: 3px; margin-top: 12px; background: rgba(237, 240, 247, 0.16); border-radius: 2px; overflow: hidden; }
+  #sent-part { display: block; height: 100%; width: 0; background: var(--chalk); transition: width 0.6s ease; }
+  .tally .rate { margin-top: 14px; }
+  .tally .rate b { font: 600 16px/1 var(--sign); }
+
+  #file { border-top: 1px solid var(--line); padding-top: 16px; max-height: 44vh; overflow: auto; }
+  #file header { display: flex; gap: 12px; align-items: start; justify-content: space-between; }
+  #file-path { font-size: 13px; color: var(--chalk); }
+  #file-close { color: var(--slate); padding: 0 4px; }
+  #file-close:hover { color: var(--chalk); }
+  #file p { margin: 6px 0 0; }
+  #file-symbols { margin-top: 10px; }
+  #file-symbols li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+  .kind { color: var(--slate); font-size: 12px; white-space: nowrap; }
+  .tie { display: inline-block; width: 18px; height: 2px; vertical-align: middle; margin-right: 6px; }
+
+  #ticker { position: absolute; left: 28px; bottom: 22px; width: min(42rem, 70vw); }
+  #ticker li {
+    display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); padding: 2.5px 0;
+    white-space: nowrap; transition: opacity 0.5s, color 0.5s;
+  }
+  #ticker li > span { overflow: hidden; text-overflow: ellipsis; }
+  #ticker li:nth-child(n + 2) { color: var(--slate); }
+  #ticker li:nth-child(n + 4) { opacity: 0.55; }
+  #ticker time { color: var(--dim); font: 12px/1.7 var(--code); }
+  #ticker b { font: 600 15px/1 var(--sign); margin-right: 7px; }
+
+  .foot { position: absolute; right: 28px; bottom: 22px; display: grid; gap: 12px; justify-items: end; }
+  /* What each light in the city means. */
+  #legend { display: flex; gap: 18px; color: var(--slate); font: 500 13px/1 var(--sign); letter-spacing: 0.02em; }
+  #legend li { display: flex; align-items: center; gap: 7px; }
+  .g { position: relative; display: block; width: 14px; height: 14px; flex: none; }
+  .g.beam { background: linear-gradient(to top, var(--chalk), transparent); width: 4px; margin: 0 5px; border-radius: 1px; }
+  .g.rings::before, .g.rings::after { content: ""; position: absolute; left: 1px; right: 1px; height: 4px; border: 1.5px solid var(--chalk); }
+  .g.rings::before { top: 1px; opacity: 0.55; }
+  .g.rings::after { bottom: 1px; }
+  .g.scan { border: 1.5px solid var(--dim); }
+  .g.scan::before { content: ""; position: absolute; left: -1.5px; right: -1.5px; top: 5px; height: 1.5px; background: var(--chalk); }
+  .g.wave { border: 1.5px solid var(--chalk); border-radius: 50%; }
+  .g.wave::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--chalk); opacity: 0.6; }
+  .g.clash { background: var(--trouble); border-radius: 50%; box-shadow: 0 0 10px var(--trouble); width: 9px; height: 9px; margin: 0 2.5px; }
+  #hint { margin: 0; color: var(--slate); font-size: 13px; }
+  #follow { color: var(--slate); text-decoration: underline; text-underline-offset: 3px; }
+  #follow[aria-pressed="true"] { color: var(--chalk); }
+  kbd { font: 12px var(--code); padding: 1px 5px; border: 1px solid var(--line); border-radius: 3px; }
+
+  #tip {
+    position: fixed; left: 0; top: 0; max-width: 26rem; pointer-events: none;
+    padding: 9px 12px; background: rgba(6, 9, 18, 0.94); border: 1px solid var(--line); border-radius: 3px;
+  }
+  #tip p { margin: 2px 0 0; }
+  .district {
+    color: var(--slate); font: 500 12.5px/1 var(--sign); letter-spacing: 0.04em; white-space: nowrap; padding-top: 5px;
+    text-shadow: 0 0 6px var(--night), 0 0 2px var(--night); transition: opacity 0.4s;
+  }
+  .district.outer { color: var(--chalk); font-weight: 600; font-size: 15px; }
+  /* An agent's name stands over what it holds, on a short stem. */
+  .agent-marker { display: flex; flex-direction: column; align-items: center; }
+  .agent-marker .pill {
+    display: flex; align-items: center; gap: 7px; white-space: nowrap; padding: 4px 10px 5px 8px;
+    font: 600 14px/1 var(--sign); letter-spacing: 0.02em; color: var(--chalk);
+    background: rgba(6, 9, 18, 0.82); border: 1px solid color-mix(in srgb, var(--hue) 55%, transparent); border-radius: 3px;
+    box-shadow: 0 8px 22px -8px var(--hue);
+  }
+  .agent-marker .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--hue); box-shadow: 0 0 9px var(--hue); }
+  .agent-marker .stem { width: 1px; height: 22px; background: linear-gradient(to bottom, var(--hue), transparent); }
+  #problem {
+    position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 2rem;
+    background: var(--night);
+  }
+  #problem h1 { margin: 0 0 8px; font: 600 24px/1.2 var(--sign); }
+  #problem p { margin: 0 0 16px; color: var(--slate); max-width: 34rem; }
+  #offline {
+    position: absolute; left: 50%; top: 22px; transform: translateX(-50%); padding: 6px 12px; margin: 0;
+    background: rgba(255, 77, 77, 0.16); border: 1px solid rgba(255, 77, 77, 0.5); border-radius: 3px;
+  }
+  [hidden] { display: none !important; }
+  @media (max-width: 900px) {
+    #legend { display: none; }
+  }
+  @media (max-width: 720px) {
+    .right { top: auto; bottom: 120px; width: calc(100vw - 56px); }
+    .tally, .foot { display: none; }
+    .left { width: calc(100vw - 56px); }
+    .where .quiet { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #sent-part, #ticker li, .district { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="shade"></div>
+<div class="overlay">
+  <div class="where">
+    <span class="mark">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M10 1 18 6v8l-8 5-8-5V6z" fill="none" stroke="#edf0f7" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M10 1v9l8-4M10 10l-8-4M10 10v9" fill="none" stroke="#edf0f7" stroke-width="1.2" stroke-linejoin="round" opacity="0.55"/>
+        <path d="M10 10 18 6v8l-8 5z" fill="#edf0f7" opacity="0.2"/>
+      </svg>
+      facet
+    </span>
+    <span id="repo"></span>
+    <span class="quiet" id="counts"></span>
+    <span class="quiet" id="lsn"></span>
+  </div>
+
+  <section class="left" aria-label="Agents at work">
+    <h2>Agents at work</h2>
+    <ul id="agents"></ul>
+    <p class="quiet" id="idle">No agent holds a slice right now. When one mounts code, its light appears on those files.</p>
+  </section>
+
+  <div class="right">
+    <div class="find">
+      <input id="search" type="search" placeholder="Find a file" aria-label="Find a file" autocomplete="off" spellcheck="false">
+      <ul id="results"></ul>
+      <p class="quiet" id="no-results" hidden>No file has that in its path.</p>
+    </div>
+    <section class="tally" aria-label="What agents were spared">
+      <h2>Tokens not sent to agents since the daemon started</h2>
+      <div class="figure" id="not-sent">0</div>
+      <div class="split" aria-hidden="true"><span id="sent-part"></span></div>
+      <p class="quiet" id="not-sent-detail"></p>
+      <p class="rate"><b id="commit-rate">0 commits</b> <span class="quiet">in the last minute</span></p>
+    </section>
+    <section id="file" hidden aria-label="Selected file">
+      <header>
+        <span class="path" id="file-path"></span>
+        <button id="file-close" aria-label="Close file details">Close</button>
+      </header>
+      <p class="quiet" id="file-facts"></p>
+      <p id="file-ties"></p>
+      <p class="quiet"><span class="tie" style="background:#7fb0ff"></span>uses <span class="tie" style="background:#ffd28a;margin-left:14px"></span>used by</p>
+      <ul id="file-symbols"></ul>
+    </section>
+  </div>
+
+  <ol id="ticker" aria-live="polite" aria-label="What just happened"></ol>
+  <div class="foot">
+    <ul id="legend" aria-label="What the lights mean">
+      <li><i class="g beam"></i>reading</li>
+      <li><i class="g rings"></i>editing</li>
+      <li><i class="g scan"></i>checking</li>
+      <li><i class="g wave"></i>committed</li>
+      <li><i class="g clash"></i>conflict</li>
+    </ul>
+    <p id="hint">Drag to turn, scroll to zoom, <kbd>/</kbd> finds a file, <kbd>h</kbd> shows the whole city, <kbd>f</kbd> to <button id="follow" aria-pressed="true">stop following the action</button>. <a href="/hud">Classic view</a></p>
+  </div>
+  <p id="offline" hidden>The connection to Facet was lost. Trying again.</p>
+</div>
+
+<div id="tip" hidden>
+  <div class="path" id="tip-path"></div>
+  <p class="quiet" id="tip-facts"></p>
+  <p id="tip-who"></p>
+</div>
+
+<div id="problem" hidden>
+  <h1 id="problem-what"></h1>
+  <p id="problem-hint"></p>
+  <p><a href="/hud">Open the classic view</a></p>
+</div>
+
+<script type="module" src="/assets/city.js"></script>
+</body>
+</html>
