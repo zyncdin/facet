@@ -833,7 +833,8 @@ fn cargo_workspace_roots(
                 cmd.args(["locate-project", "--workspace", "--message-format", "plain"])
                     .arg("--manifest-path")
                     .arg(shadow.root.join(manifest))
-                    .current_dir(&shadow.root);
+                    .current_dir(&shadow.root)
+                    .env("CARGO_TERM_COLOR", "never");
                 run_compiler(cmd, "cargo")
             },
             Duration::from_millis(400),
@@ -872,7 +873,8 @@ fn cargo_check(
             "--offline",
         ])
         .current_dir(shadow.root.join(root))
-        .env("CARGO_TARGET_DIR", &shadow.target_dir);
+        .env("CARGO_TARGET_DIR", &shadow.target_dir)
+        .env("CARGO_TERM_COLOR", "never");
         let out = run_compiler(cmd, "cargo")?;
         let (found_errors, found_warnings) =
             parse_cargo_json_all(&String::from_utf8_lossy(&out.stdout));
@@ -1237,10 +1239,31 @@ fn run_compiler(cmd: Command, program: &str) -> Result<Output, String> {
     })
 }
 
+/// Removes ANSI CSI escape sequences (such as `\x1b[1;31m`) so colored stderr from tools
+/// running under `CARGO_TERM_COLOR=always` still matches plain prefixes and stays readable.
+fn strip_ansi_escapes(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' && chars.peek() == Some(&'[') {
+            chars.next();
+            for next in chars.by_ref() {
+                if ('@'..='~').contains(&next) {
+                    break;
+                }
+            }
+            continue;
+        }
+        out.push(ch);
+    }
+    out
+}
+
 /// The first error a tool printed, or its last lines when it printed none.
 pub(crate) fn first_error_text(output: &str) -> String {
     const MAX_CHARS: usize = 400;
-    let lines: Vec<&str> = output
+    let plain = strip_ansi_escapes(output);
+    let lines: Vec<&str> = plain
         .lines()
         .map(str::trim_end)
         .filter(|l| !l.trim().is_empty())
@@ -1769,5 +1792,24 @@ pub fn compute(x: i32) -> i32 {
             !strict.in_slice_diagnostics.is_empty(),
             "expected in-slice diagnostic for denied warning"
         );
+    }
+
+    #[test]
+    fn first_error_text_strips_ansi_color_codes() {
+        let colored = concat!(
+            "\x1b[1;31merror\x1b[0m: no matching package named `facet-test-crate-that-does-not-exist` found\n",
+            "location searched: crates.io index\n",
+            "required by package `shadow_demo v0.1.0 (/tmp/workspace)`\n",
+            "note: offline mode (via `--offline`) can sometimes cause surprising resolution failures\n",
+            "help: if this error is too confusing you may wish to retry without `--offline`\n"
+        );
+        let text = super::first_error_text(colored);
+        assert!(
+            text.starts_with(
+                "error: no matching package named `facet-test-crate-that-does-not-exist` found"
+            ),
+            "unexpected text: {text}"
+        );
+        assert!(!text.contains('\x1b'), "ANSI escape leaked: {text}");
     }
 }

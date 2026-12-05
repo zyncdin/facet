@@ -214,6 +214,14 @@ pub async fn run_daemon(
         }
     }
 
+    // Release the listening socket and `.facet/state.redb` lock BEFORE removing `daemon.json`,
+    // so callers waiting on `daemon.json` disappearing (like `facet daemon stop`) can start a
+    // replacement daemon immediately without hitting `DatabaseAlreadyOpen` during teardown.
+    drop(listener);
+    if let Ok(mut guard) = handler.coord.lock() {
+        guard.close_state_store();
+    }
+
     // Only remove daemon.json / registry entry if they still belong to this daemon instance.
     if read_daemon_info(&repo_root).is_some_and(|existing| existing.token == token) {
         let _ = std::fs::remove_file(daemon_info_path(&repo_root));

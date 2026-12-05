@@ -252,6 +252,12 @@ impl MvccCoordinator {
         }
     }
 
+    /// Releases the `.facet/state.redb` handle immediately so an incoming daemon can open the
+    /// state store cleanly before this process finishes unwinding watchers or background tasks.
+    pub fn close_state_store(&mut self) {
+        self.db = None;
+    }
+
     /// Creates a disk-backed coordinator persisting undo history & audit ledger in `.facet/state.redb`.
     pub fn open_repo(repo_root: PathBuf, policy: PolicyEngine) -> Result<Self, FacetError> {
         let (initial_graph, _cache_stats) =
@@ -260,8 +266,23 @@ impl MvccCoordinator {
         let _ = std::fs::create_dir_all(&facet_dir);
         let db_path = facet_dir.join("state.redb");
 
-        let db = Database::create(&db_path)
-            .map_err(|e| FacetError::Internal(format!("failed to open redb state store: {e}")))?;
+        let db = {
+            let mut attempt = 0u32;
+            loop {
+                match Database::create(&db_path) {
+                    Ok(db) => break db,
+                    Err(redb::DatabaseError::DatabaseAlreadyOpen) if attempt < 20 => {
+                        attempt += 1;
+                        std::thread::sleep(Duration::from_millis(50));
+                    }
+                    Err(e) => {
+                        return Err(FacetError::Internal(format!(
+                            "failed to open redb state store: {e}"
+                        )));
+                    }
+                }
+            }
+        };
 
         let mut coord = Self::in_memory(initial_graph, policy);
         coord.repo_root = Some(repo_root);
